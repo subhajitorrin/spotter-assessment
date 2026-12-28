@@ -35,6 +35,7 @@ def health_check(request):
 @api_view(["POST"])
 def plan_routes(request):
     """Geocode origin/destination, fetch 3 routes, score weather risk, recommend best route, and build 0-48h heatmap."""
+    # Step A: Extract and validate origin & destination from the JSON request body
     origin_query = request.data.get("origin", "")
     dest_query = request.data.get("destination", "")
 
@@ -44,6 +45,7 @@ def plan_routes(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    # Step B: Validate checkpoint sampling interval (must be 10, 25, or 50 miles)
     try:
         interval_miles = int(request.data.get("interval_miles", 25))
     except (TypeError, ValueError):
@@ -57,6 +59,7 @@ def plan_routes(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    # Step C: Parse truck load weight (in pounds) for load-based risk overrides
     try:
         load_weight_lb = float(request.data.get("load_weight", 0))
     except (TypeError, ValueError):
@@ -65,6 +68,7 @@ def plan_routes(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    # Step D: Parse departure date/time (defaults to current UTC time if omitted)
     try:
         departure_time = _parse_departure_time(request.data.get("departure_time"))
     except ValueError:
@@ -74,10 +78,14 @@ def plan_routes(request):
         )
 
     try:
+        # 1. Geocode origin & destination into (lat, lon) via Nominatim
         origin = geocode_location(origin_query)
         destination = geocode_location(dest_query)
+
+        # 2. Fetch up to 3 alternative driving routes via OSRM
         routes = fetch_routes(origin, destination)
 
+        # 3. Sample checkpoints every 10 / 25 / 50 miles and compute ETAs
         all_coords: list[tuple[float, float]] = []
         for route in routes:
             route["checkpoints"] = sample_checkpoints(
@@ -89,9 +97,10 @@ def plan_routes(request):
             )
             all_coords.extend((cp["lat"], cp["lon"]) for cp in route["checkpoints"])
 
-        # Pre-fetch all unique grid-cell weather forecasts in parallel (populates cache)
+        # 4. Pre-fetch 0-48h hourly weather for all unique grid cells in parallel
         fetch_weather_batch(all_coords)
 
+        # 5. Score each checkpoint's weather + load-weight risk and summarize each route
         for route in routes:
             checkpoints = route["checkpoints"]
             for cp in checkpoints:
@@ -110,6 +119,7 @@ def plan_routes(request):
                 route["duration_seconds"],
             )
 
+        # 6. Recommend the safest route and build 49 hourly heatmap frames (0-48h)
         recommended_route_index = recommend_best_route(routes)
         heatmap_frames = build_heatmap_frames(routes, load_weight_lb, departure_time)
     except (GeocodingError, RoutingError, WeatherError) as exc:
