@@ -97,6 +97,24 @@ def plan_routes(request):
             )
             all_coords.extend((cp["lat"], cp["lon"]) for cp in route["checkpoints"])
 
+        # Example `route["checkpoints"]` output:
+        # [
+        #     {
+        #         "index": 0,
+        #         "lat": 41.87556,
+        #         "lon": -87.62435,
+        #         "distance_miles": 0.0,
+        #         "eta": "2026-12-28T07:28:12+00:00",
+        #     },
+        #     {
+        #         "index": 1,
+        #         "lat": 41.51234,
+        #         "lon": -87.31012,
+        #         "distance_miles": 25.0,
+        #         "eta": "2026-12-28T07:58:23+00:00",
+        #     },
+        # ]
+
         # 4. Pre-fetch 0-48h hourly weather for all unique grid cells in parallel
         fetch_weather_batch(all_coords)
 

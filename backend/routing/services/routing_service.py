@@ -13,12 +13,14 @@ class RoutingError(Exception):
 
 def fetch_routes(origin: dict, destination: dict, max_routes: int = 3) -> list[dict]:
     """Fetch up to `max_routes` driving routes between origin and destination using OSRM."""
+    # Format coordinates as "lon,lat;lon,lat" (OSRM expects longitude first)
     coords_str = f"{origin['lon']},{origin['lat']};{destination['lon']},{destination['lat']}"
     cache_key = f"osrm:{hashlib.md5(coords_str.encode()).hexdigest()}"
     cached = cache.get(cache_key)
     if cached is not None:
         return cached
 
+    # Request up to `max_routes` alternative driving routes with full polyline geometry
     url = f"{OSRM_ROUTE_URL}/{coords_str}"
     try:
         response = requests.get(
@@ -39,6 +41,7 @@ def fetch_routes(origin: dict, destination: dict, max_routes: int = 3) -> list[d
     if data.get("code") != "Ok" or not data.get("routes"):
         raise RoutingError(data.get("message", "No routes found between origin and destination."))
 
+    # Decode each route's polyline into (lat, lon) points and convert meters to miles
     routes = []
     for idx, route in enumerate(data["routes"][:max_routes]):
         decoded_coords = polyline.decode(route["geometry"])
@@ -50,4 +53,13 @@ def fetch_routes(origin: dict, destination: dict, max_routes: int = 3) -> list[d
         })
 
     cache.set(cache_key, routes, timeout=1800)
+    # Example output:
+    # [
+    #     {
+    #         "route_index": 1,
+    #         "distance_miles": 184.84,
+    #         "duration_seconds": 13389,
+    #         "coordinates": [(41.87556, -87.62435), (41.87531, -87.62435), ...],
+    #     }
+    # ]
     return routes
