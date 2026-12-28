@@ -26,6 +26,12 @@ def _parse_departure_time(raw_value: str | None) -> datetime:
     return parsed
 
 
+@api_view(["GET"])
+def health_check(request):
+    """Simple health check endpoint for root URL."""
+    return Response({"status": "ok", "service": "spotter-weather-routing"})
+
+
 @api_view(["POST"])
 def plan_routes(request):
     """Geocode origin/destination, fetch 3 routes, score weather risk, recommend best route, and build 0-48h heatmap."""
