@@ -12,9 +12,12 @@ A full-stack **React + Django** web application that helps truck drivers choose 
 
 ## Tech Stack
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Leaflet (`react-leaflet`, `leaflet.heat`)
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, Leaflet (`react-leaflet`, `leaflet.heat`) with **OpenStreetMap** map tiles
 - **Backend:** Django, Django REST Framework, `django-cors-headers`, `geopy`, `polyline`, `requests`
-- **APIs (Free):** Nominatim (Geocoding), OSRM (Routing), Open-Meteo (0–48h Weather)
+- **APIs (Free, No API Key Required):**
+  - **Nominatim** (powered by **OpenStreetMap** data) — Geocoding (converts city/address names to `(lat, lon)`)
+  - **OSRM** (powered by **OpenStreetMap** road network) — Routing (generates up to 3 alternative driving routes)
+  - **Open-Meteo** (powered by global NOAA/ECMWF/DWD weather models) — 0–48h hourly weather forecasts (wind, rain, snow)
 
 ## Architecture & Data Flow
 
