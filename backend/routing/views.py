@@ -100,6 +100,11 @@ def plan_routes(request):
         heatmap_frames = build_heatmap_frames(routes, load_weight_lb, departure_time)
     except (GeocodingError, RoutingError, WeatherError) as exc:
         return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    except Exception as exc:
+        return Response(
+            {"error": f"Server error: {exc}"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
 
     return Response({
         "origin": origin,
