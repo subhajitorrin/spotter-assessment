@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import requests
 from requests.adapters import HTTPAdapter
@@ -83,3 +84,20 @@ def get_weather_at_eta(hourly_data: dict, eta: datetime) -> dict:
         "rain_in_hr": round(float(hourly_data["rain_in_hr"][closest_idx] or 0.0), 2),
         "snow_in_hr": round(float(hourly_data["snow_in_hr"][closest_idx] or 0.0), 2),
     }
+
+
+def fetch_weather_batch(coords: list[tuple[float, float]]) -> dict[tuple[float, float], dict]:
+    """Fetch hourly weather for unique 0.1-deg grid cells in parallel."""
+    unique_grids = list({(round(lat, 1), round(lon, 1)) for lat, lon in coords})
+    if not unique_grids:
+        return {}
+
+    results: dict[tuple[float, float], dict] = {}
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        futures = {
+            grid: executor.submit(fetch_hourly_weather, grid[0], grid[1])
+            for grid in unique_grids
+        }
+        for grid, future in futures.items():
+            results[grid] = future.result()
+    return results

@@ -12,7 +12,7 @@ from .services.recommendation import (
 )
 from .services.risk import evaluate_checkpoint_risk
 from .services.routing_service import RoutingError, fetch_routes
-from .services.weather import WeatherError, fetch_hourly_weather, get_weather_at_eta
+from .services.weather import WeatherError, fetch_hourly_weather, fetch_weather_batch, get_weather_at_eta
 
 ALLOWED_INTERVALS = {10, 25, 50}
 
@@ -72,14 +72,22 @@ def plan_routes(request):
         destination = geocode_location(dest_query)
         routes = fetch_routes(origin, destination)
 
+        all_coords: list[tuple[float, float]] = []
         for route in routes:
-            checkpoints = sample_checkpoints(
+            route["checkpoints"] = sample_checkpoints(
                 coordinates=route["coordinates"],
                 total_distance_miles=route["distance_miles"],
                 total_duration_seconds=route["duration_seconds"],
                 departure_time=departure_time,
                 interval_miles=interval_miles,
             )
+            all_coords.extend((cp["lat"], cp["lon"]) for cp in route["checkpoints"])
+
+        # Pre-fetch all unique grid-cell weather forecasts in parallel (populates cache)
+        fetch_weather_batch(all_coords)
+
+        for route in routes:
+            checkpoints = route["checkpoints"]
             for cp in checkpoints:
                 hourly = fetch_hourly_weather(cp["lat"], cp["lon"])
                 eta = datetime.fromisoformat(cp["eta"])
